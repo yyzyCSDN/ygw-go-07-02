@@ -11,7 +11,7 @@ func Filter(batch Batch, required map[string]string) Batch {
 			}
 		}
 		if matches {
-			out.Metrics = append(out.Metrics, metric)
+			out.Metrics = append(out.Metrics, metric.Clone())
 		}
 	}
 	return out
