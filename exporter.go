@@ -57,6 +57,7 @@ func (e *Exporter) Export(ctx context.Context, batch Batch) []SinkResult {
 	for name, sink := range e.sinks {
 		sinks[name] = sink
 	}
+	e.mu.RUnlock()
 	results := make(chan SinkResult, len(sinks))
 	var workers sync.WaitGroup
 	for name, sink := range sinks {
@@ -71,7 +72,6 @@ func (e *Exporter) Export(ctx context.Context, batch Batch) []SinkResult {
 		}(name, sink)
 	}
 	workers.Wait()
-	e.mu.RUnlock()
 	close(results)
 	out := make([]SinkResult, 0, len(sinks))
 	for result := range results {
