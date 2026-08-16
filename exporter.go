@@ -52,11 +52,18 @@ func (e *Exporter) Names() []string {
 }
 
 func (e *Exporter) Export(ctx context.Context, batch Batch) []SinkResult {
+	// Snapshot the sink set under the read lock, then drop the lock before
+	// fanning out. A sink is allowed to adjust the export list (for example by
+	// removing itself once its batch is done) from inside its own Export
+	// callback; holding the read lock across the fan-out would deadlock that
+	// write lock and block the whole fan-out forever.
 	e.mu.RLock()
 	sinks := make(map[string]Sink, len(e.sinks))
 	for name, sink := range e.sinks {
 		sinks[name] = sink
 	}
+	e.mu.RUnlock()
+
 	results := make(chan SinkResult, len(sinks))
 	var workers sync.WaitGroup
 	for name, sink := range sinks {
@@ -71,7 +78,6 @@ func (e *Exporter) Export(ctx context.Context, batch Batch) []SinkResult {
 		}(name, sink)
 	}
 	workers.Wait()
-	e.mu.RUnlock()
 	close(results)
 	out := make([]SinkResult, 0, len(sinks))
 	for result := range results {
