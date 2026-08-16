@@ -20,7 +20,11 @@ func ExportWithRetry(ctx context.Context, sink Sink, batch Batch, attempts int, 
 			last = err
 		}
 		if attempt+1 < attempts {
-			time.Sleep(delay)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(delay):
+			}
 		}
 	}
 	return last
