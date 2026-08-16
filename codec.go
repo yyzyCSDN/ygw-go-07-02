@@ -39,5 +39,9 @@ func EncodeOpenMetrics(batch Batch) string {
 }
 
 func escapeLabel(value string) string {
-	return strings.ReplaceAll(value, "\"", "\\\"")
+	return strings.NewReplacer(
+		"\\", "\\\\",
+		"\n", "\\n",
+		"\"", "\\\"",
+	).Replace(value)
 }

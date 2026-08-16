@@ -14,6 +14,14 @@ func TestOpenMetricsLabelsAreStableAndEscaped(t *testing.T) {
 	}
 }
 
+func TestOpenMetricsEscapesBackslashAndNewline(t *testing.T) {
+	batch := Batch{ID: "escape", Metrics: []Metric{{Name: "build_info", Value: 1, Labels: map[string]string{"path": "a\\b\nc"}, Timestamp: time.Unix(1, 0)}}}
+	text := EncodeOpenMetrics(batch)
+	if !strings.Contains(text, `path="a\\b\nc"`) {
+		t.Fatalf("label value was not escaped: %q", text)
+	}
+}
+
 func TestRegistryReturnsIndependentLabelNames(t *testing.T) {
 	registry := NewRegistry()
 	descriptor := Descriptor{Name: "jobs_total", Kind: Counter, LabelNames: []string{"state"}}
