@@ -2,6 +2,8 @@ package metricexport
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -38,5 +40,35 @@ func TestNormalizeRejectsDuplicateSeries(t *testing.T) {
 	metric := Metric{Name: "temperature", Value: 1, Labels: map[string]string{"room": "a"}, Timestamp: time.Unix(1, 0)}
 	if _, err := Normalize(Batch{ID: "duplicate", Metrics: []Metric{metric, metric}}); err == nil {
 		t.Fatal("expected duplicate series error")
+	}
+}
+
+// TestCollectPreservesMissingDescriptorReason verifies that when a metric
+// lacks a registered descriptor, Collect reports the offending index while
+// keeping the underlying cause classifiable via errors.Is. Previously the
+// registry error was formatted with %v, breaking the error chain so callers
+// could only treat it as a generic collection failure.
+func TestCollectPreservesMissingDescriptorReason(t *testing.T) {
+	service := NewService()
+	// Only the first metric (by seriesKey) has a registered descriptor.
+	if err := service.Register(Descriptor{Name: "aaa", Kind: Counter}); err != nil {
+		t.Fatal(err)
+	}
+	batch := Batch{
+		ID: "missing-desc",
+		Metrics: []Metric{
+			{Name: "aaa", Value: 1, Timestamp: time.Unix(1, 0)},
+			{Name: "zzz", Value: 1, Timestamp: time.Unix(1, 0)},
+		},
+	}
+	_, err := service.Collect(context.Background(), batch)
+	if err == nil {
+		t.Fatal("expected error for metric without descriptor")
+	}
+	if !errors.Is(err, ErrDescriptorMissing) {
+		t.Fatalf("expected error to wrap ErrDescriptorMissing, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "metric 1") {
+		t.Fatalf("expected error to report metric position, got %q", err.Error())
 	}
 }

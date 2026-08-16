@@ -24,7 +24,7 @@ func (s *Service) Collect(ctx context.Context, batch Batch) (Health, error) {
 	for index, metric := range normalized.Metrics {
 		descriptor, err := s.registry.Get(metric.Name)
 		if err != nil {
-			return Health{}, fmt.Errorf("metric %d: %v", index, err)
+			return Health{}, fmt.Errorf("metric %d: %w", index, err)
 		}
 		if err := ValidateMetric(descriptor, metric); err != nil {
 			return Health{}, fmt.Errorf("metric %d: %w", index, err)
